@@ -1,0 +1,13 @@
+# compiled binary
+/ig-parser
+
+# local secrets (scraping-API / LLM keys)
+.env
+
+*.log
+/server
+
+# persistent scan + LLM-extraction cache
+cache.json
+cache.json.tmp
+.superpowers/

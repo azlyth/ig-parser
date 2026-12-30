@@ -1,0 +1,39 @@
+[Unit]
+Description=ig-parser — Instagram handles -> events API (Go)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=peter
+WorkingDirectory=/home/peter/projects/personal/ig-parser
+ExecStart=/home/peter/projects/personal/ig-parser/ig-parser
+# Loopback only (the server binds 127.0.0.1). The paths and User below are this
+# install's; change them to where you cloned the repo before `make install`.
+Environment=PORT=3001
+Environment=HANDLES_FILE=/home/peter/projects/personal/ig-parser/handles.txt
+Environment=REFRESH_INTERVAL_HOURS=12
+# Extraction model for the `claude` CLI (llm.go/vision.go read CLAUDE_MODEL and
+# append --model). Unset, the CLI falls back to the subscription default (Opus),
+# which this job does not need: caption/flyer -> JSON is constrained extraction,
+# measured identical on Sonnet (7 handles + the 4-slide vision roundup compared
+# at both models, 2026-09-21) at roughly a third of the cost. Not a secret, so it
+# lives here with the rest of the service config rather than in .env.
+Environment=CLAUDE_MODEL=sonnet
+# HOME is required: extractEvents shells to the local `claude` CLI, which reads
+# its credentials/config and writes session state under ~/.claude (same reason
+# astoria-directory's discover unit sets HOME + skips fs hardening).
+Environment=HOME=/home/peter
+# Secrets: APIFY_TOKEN + the kuma push URLs live in the gitignored .env (see
+# .env.example). It is
+# read AFTER the Environment= lines above, so a CLAUDE_MODEL there would win.
+EnvironmentFile=-/home/peter/projects/personal/ig-parser/.env
+Restart=on-failure
+RestartSec=5
+
+# Light hardening only. Do NOT add ProtectHome/ProtectSystem — they make ~/.claude
+# read-only and break the `claude` CLI (it writes transcripts/session state there).
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

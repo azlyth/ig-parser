@@ -1,0 +1,107 @@
+# Instagram handles to parse into events, one per line ('@' optional, '#' comments).
+# Seed = the Astoria accounts the astoria-directory calendar can't reach today
+# because they only post events on Instagram. Long term this list should be
+# generated from astoria-directory's sources.json (the platform:instagram
+# communities) rather than hand-maintained here.
+
+astoriaqueerathleticclub   # Astoria Queer Athletic Club — monthly clinic + pickup
+astoriachess               # Astoria Chess Club — Wed nights at Bier & Cheese
+# qnscollaborative         # REMOVED 2026-07-22 — The Collaboratory publishes the same
+#                            events on Luma (lu.ma/thecollaboratory, scraped directly +
+#                            cleaner + more complete + correct dates), so the IG scrape
+#                            was 100% redundant and produced title/date-variant dupes.
+#                            Re-add only if they post IG-only events (maker markets) not
+#                            on Luma.
+weheartastoria             # We Heart Astoria — neighborhood happenings
+astoriafridge              # Astoria Fridge — mutual aid
+astoriazineclub            # Astoria Zine Club
+thebonniebar               # The Bonnie — specials beyond the weekly trivia
+astorialive                # Astoria Live — weekly neighborhood events roundup (curator, high yield)
+queens.f1racing            # Queens F1 Racing — F1 watch parties / meetups
+
+# Added from the astoria-directory "Suggest a source" form (2026-07-22):
+astoriatrashclub           # Astoria Trash Club — neighborhood cleanups
+# astoriahorrorclub        # REMOVED 2026-08-14 — same reason as zerovisioncinema below:
+#                            astoria-directory scrapes zerovisioncinema.com/astoriahorrorclub
+#                            directly, and both of this handle's upcoming events (the VHS
+#                            screening and the book club) were duplicates of it.
+# zerovisioncinema         # REMOVED 2026-08-14 — astoria-directory now scrapes
+#                            zerovisioncinema.com/events directly (`rendered`), which is
+#                            strictly better than the IG posts: exact date+time, ticket
+#                            price, resolved venue, and a canonical per-event URL
+#                            (/events/<id>) instead of an IG permalink. Every upcoming
+#                            event from this handle was a duplicate of the site's. Same
+#                            reasoning as qnscollaborative above. Re-add only if they
+#                            post IG-only screenings absent from the site.
+longdogsofastoria          # Long Dogs of Astoria — dachshund meetups
+ladiesfirstastoria         # Ladies First Astoria — women's community events
+
+# Added from astoria-directory curate discovery (2026-07-23):
+grove34nyc                 # Grove 34 — Astoria comedy club, show lineups (also sells via Eventbrite)
+astoriamusicprojectnyc     # The Astoria Music Project — chamber-music concerts around Queens
+
+# Added from the astoria-directory "Suggest a source" form (2026-07-25):
+sunnysideartsnyc           # Sunnyside Arts — art studio (45-18 Skillman Ave, Sunnyside); classes/
+#                            workshops on Wix Bookings (no scrapable feed), so IG is the events path.
+#                            One neighborhood over — Peter OK'd Sunnyside/LIC scope. Business acct
+#                            (no bio returned, per Meta serializer quirk); captions+OCR still work.
+
+# Added from astoria-directory curate (2026-08-09):
+lonewolftc                 # Lone Wolf Track Club — competitive run club training at Astoria Park track
+
+# Added from astoria-directory curate (2026-08-14):
+walkingqueensastoria       # Walking Queens — Sunday ~10am neighborhood walk ending at a surprise
+#                            coffee shop (~2.3k followers). Recurring, IG-only.
+astoriamusiccollectivenyc  # Astoria Music Collective — the collective's OWN residencies, which its
+#                            AllEvents feed (scraped as a `jsonld` source) misses entirely: open mic
+#                            Wednesdays at Shillelagh, Saturday Songwriters at The Local, Monday open
+#                            mic at Wild Goose. The feed only carries booked shows, and those are at
+#                            DK PubLIC in LIC — the recurring Astoria-proper nights live only here.
+#                            Deliberately BOTH sources: unlike zerovisioncinema below, these two
+#                            MOSTLY complement each other — the IG carries near-term Astoria
+#                            residencies, the feed the further-out DK PubLIC bookings. They overlap
+#                            on roughly one show (8/22 Bill Popp), handled by a dupe_supersedes.
+#                            Note the IG also posts their Herald Square / Greeley Plaza summer
+#                            series, which is Manhattan — the ig-events source carries an `exclude`
+#                            list for those, since the calendar is Astoria-scoped.
+astoriafoodjoyclub         # Astoria Food Joy Club — social dinners/tastings/potlucks around Astoria
+#                            (astoriafoodjoy.com is dead; IG is the live channel).
+kouklaespressobar          # Koukla Espresso Bar (30-09 35th Ave) — Golden Hour / White Summer /
+#                            Blue Full Moon parties + Astoria Park Sunset Walk. IG is the ONLY
+#                            first-party channel: their BentoBox site carries no Event JSON-LD,
+#                            no .ics/RSS, and press routes RSVPs to the IG profile. The lone
+#                            structured mirror (ma.to) is IG-derived and already ships wrong-year
+#                            and consecutive-day duplicates, so it'd cost more dedupe than it's worth.
+
+# Added from the astoria-directory "Suggest a source" form (2026-08-26):
+astoriagaybookclub         # Astoria Gay Book Club — monthly LGBTQ+ book club at Heart of Gold;
+#                            IG is the only events channel.
+
+# Added by Peter's request (2026-09-20):
+astoriaanimefest           # Astoria Anime Fest
+
+# Added by Peter's request (2026-09-23):
+singlecutqns               # SingleCut Beersmiths QNS (19-33 37th St) — tap room one-offs (piano bar
+#                            nights, the monthly "unsupervised" 90s/00s night). singlecut.com has no
+#                            calendar: its events page lists weekly fixtures and links "View All
+#                            Events in Queens" straight to this handle. Wednesday movie nights are
+#                            Zero Vision Cinema, already scraped from zerovisioncinema.com.
+31staveopenstreet          # 31st Ave Open Street (31st Ave btw 33rd-35th St) — its own markets, fairs and
+#                            pop-ups (Astoria Club Fair, Trick or Streets, stoop sale). Its website has no
+#                            dated events; the season schedule is posted here as a carousel. Added 2026-10-08.
+# Added from the astoria-directory curate pass (2026-10-11); each posts only on Instagram:
+medusaartstudios           # Medusa Art Studios (18-14 Astoria Blvd) — ~10 events/month: comedy, D&D, tarot,
+#                            Sip 'N Sonnet, Witches Ball. Its Wix site lists no events.
+ditmarsblvd                # Ditmars Blvd merchants association — Halloween parade, art walk, holiday lighting.
+#                            Its website is stale/Cloudflare-blocked.
+redeemerconcertseries      # Church of the Redeemer (30-14 Crescent St) — monthly Sunday concerts.
+heartofgoldastoria         # Heart of Gold (37-14 31st Ave) — the bar's own events (Hogtoberfest). Its book club
+#                            already comes via @astoriagaybookclub.
+pancakes.records           # Pancakes Records (20-77 Steinway St) — record shop: live shows, art nights. Posts
+#                            events only on Instagram. Added from the astoria-directory curate pass (2026-10-14).
+# Added from the astoria-directory "Suggest a source" form (2026-11-05):
+queenscookclub             # Queens Cook Club (Queens East Cook Club) — cookbook potlucks, ticketed on Clyx
+#                            (no feed/API there); events announced here. Met at 2nd Chance Candles, 36-01 10th St.
+# Added from the astoria-directory "Suggest a source" form (2026-12-19):
+2nd_chance_candles         # 2nd Chance Candles (36-01 10th St) — candle studio; its GoDaddy site lists no dated
+#                            events (private bookings only), so any public workshop is announced here.

@@ -1,0 +1,6 @@
+# Individual Instagram POST urls to turn into one-off events — for events posted by
+# accounts we DON'T track as full handles (a venue that rarely posts, or a
+# "suggest a source" submission that was a single post, not a profile). One URL per
+# line ('#' comments ok). Mirrors handles.txt. A post whose owner we already scan as
+# a handle is skipped automatically (deduped by shortcode).
+https://www.instagram.com/p/DbB-60-JCuz/   # "Performances" — submitted via the suggest-a-source form
