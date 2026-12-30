@@ -24,7 +24,7 @@ Environment=CLAUDE_MODEL=sonnet
 # its credentials/config and writes session state under ~/.claude (same reason
 # astoria-directory's discover unit sets HOME + skips fs hardening).
 Environment=HOME=/home/peter
-# Secrets: APIFY_TOKEN + the kuma push URLs live in the gitignored .env (see
+# Secrets: the kuma push URLs live in the gitignored .env (see
 # .env.example). It is
 # read AFTER the Environment= lines above, so a CLAUDE_MODEL there would win.
 EnvironmentFile=-/home/peter/projects/personal/ig-parser/.env

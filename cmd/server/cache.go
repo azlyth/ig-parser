@@ -21,7 +21,7 @@ import (
 //      hasn't changed. Adding a handle forces a refresh so the new account is scanned.
 //
 // The scan itself runs once per refresh regardless — you must re-fetch to see new
-// posts (slow on the default free fetcher, $ on the Apify fallback) — but
+// posts (slow, the sweep is paced) — but
 // persistence means restarts don't each trigger a fresh run.
 
 // extractStore maps promptHash -> the LLM's raw output for that handle. Guarded by
@@ -86,7 +86,7 @@ func loadCache() {
 }
 
 // seedBiosFromRaw is a one-time migration for a cache.json written before the
-// weekly bio store existed (e.g. by the old Apify-only path): those files have no
+// weekly bio store existed (by an older version): those files have no
 // top-level "bios" key, but each rawByHandle entry may still carry a real
 // Biography/ExternalURL scraped at the time. Without this, bioStore starts empty,
 // every handle looks "due" for a bio fetch, and for accounts whose bio endpoint

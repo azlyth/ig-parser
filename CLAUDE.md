@@ -17,15 +17,12 @@ handle list and examples are Astoria's.
 Full pipeline runs: **fetch (cookie-free, default) → LLM extract → serve.** Both
 halves are solved:
 
-1. **Access** — `cmd/server/fetch.go` + `page.go`: cookie-free by default
-   (`IG_FETCHER=free`), reading the JSON Instagram embeds in its **HTML pages**
+1. **Access** — `cmd/server/fetch.go` + `page.go`: cookie-free, reading the JSON Instagram embeds in its **HTML pages**
    (profile page → latest 12 posts + bio; post page → timestamp/location/carousel
    slides) when the request looks like a browser navigation. The logged-out JSON
-   endpoints it used before died 2026-09-03. `cmd/server/apify.go` is the paid
-   fallback (`IG_FETCHER=apify`) and still handles `posts.txt` one-offs regardless
-   of `IG_FETCHER`. →
-   `docs/superpowers/specs/2026-07-24-cookie-free-instagram-fetch-design.md`,
-   `docs/access-options.md`.
+   endpoints it used before died 2026-09-03. `posts.txt` one-offs go through
+   the same post-page fetch. There is no paid scraper and no API key: the Apify
+   path the project started on was removed 2026-12-30.
 2. **Extraction** — `cmd/server/llm.go`: `extractEvents` shells to the local
    `claude` CLI headless (`claude -p`, prompt on stdin) — one call per handle over
    bio + posts → JSON events → mapped onto our `Event`. → `docs/llm-parsing.md`.
@@ -76,15 +73,13 @@ dedupe and curate passes are what catch a bad extraction today.
 - `cmd/server/`:
   - `main.go` — config, in-memory `Cache` (RWMutex), interval refresh loop, routes.
   - `types.go` — `Event` (meetup-api-shaped + `Source` handle + `Confidence`), `Location`.
-  - `fetch.go` — `fetchProfiles`'s dispatcher, and the **default** cookie-free access
-    path (`IG_FETCHER=free`): one profile-page fetch per handle (sequential, paced,
+  - `fetch.go` — `fetchProfiles`, the cookie-free access path: one profile-page fetch per handle (sequential, paced,
     jittered, throttle backoff — `IG_FETCH_*` env below) yields the latest ~12 posts
     (code, caption, cover, media type) AND the bio; each post NOT already in the last
     good scan then costs one post-page fetch for its `taken_at`, location and carousel
     slides (`fillPostDetails`), known posts reuse those from `cache.json`. If a post
     page fails, the post still ships with a pk-derived timestamp (minutes off) and
-    its cover only. →
-    `docs/superpowers/specs/2026-07-24-cookie-free-instagram-fetch-design.md`.
+    its cover only.
   - `page.go` — the HTML side of that: `getPage` (browser-NAVIGATION headers —
     `Accept: text/html` + `Sec-Fetch-*`; with a bare UA Instagram serves a 200 shell
     with the data stripped, bisected 2026-09-09), `parseProfilePage` /
@@ -93,13 +88,6 @@ dedupe and curate passes are what catch a bad extraction today.
     `xig_polaris_media`), `pkTimestamp` (media id → mint time). Fixtures in
     `testdata/*.html` are live captures, with the commenters' names, ids and
     words replaced. Scrub the same way before committing a new capture.
-  - `apify.go` — the **fallback** access path (`IG_FETCHER=apify`): one Apify
-    Instagram Scraper run for all handles → profile (bio/link) + recent posts.
-    **Two passes** (both batch all handles in one run each): `details` → profile
-    bio/link; `posts` → posts WITH carousel slide images + `locationName` (the
-    `details` pass omits images). Posts come from the `posts` pass;
-    `details.latestPosts` is a fallback. Still used for `posts.txt` one-offs
-    regardless of `IG_FETCHER` (see `posts.go` below).
   - `llm.go` — **`extractEvents(*Profile) -> []Event`**: orchestrates two extraction
     passes and merges them (`mergePasses`). `textExtractEvents` = one `claude` call per
     handle over bio+captions. `eventFromLLM` is the shared model-item→Event builder
@@ -121,9 +109,8 @@ dedupe and curate passes are what catch a bad extraction today.
     `OCR_MAX_AGE_DAYS` default 60 so advance announcements — posted weeks ahead — are
     still OCR'd, since the past-window floor drops anything genuinely stale anyway).
   - `posts.go` — **single-post support**: `loadPosts` (reads `posts.txt`),
-    `fetchPosts` (one Apify run over post URLs via `directUrls`, resultsType
-    "posts" so carousel images come through, then keeps only the requested
-    shortcodes). `refreshPosts` (in `main.go`) wraps each fetched post in a
+    `fetchPosts` (one paced post-page fetch per URL; the page carries caption,
+    timestamp, location, slides and the owner's username). `refreshPosts` (in `main.go`) wraps each fetched post in a
     synthetic one-post `Profile{Username: ownerUsername}` and runs the SAME
     `extractEvents`, storing results in the served cache under a `post:<shortcode>`
     key. See "Single posts" below.
@@ -173,7 +160,7 @@ last good scan rather than overwriting good events with nothing.
 For a one-off event posted by an account we **don't** track as a full handle — a
 venue that rarely posts, or a "suggest a source" submission that was a single post
 rather than a profile — list the post URL in `posts.txt` (one per line). Each
-refresh fetches those posts by URL (same Apify actor, `resultsType: "posts"`),
+refresh loads each post's own page (the same fetch the handle sweep uses),
 runs them through the **same** `extractEvents` (caption + vision OCR), and serves
 the events from the cache under a `post:<shortcode>` key — so `/api/upcoming`
 includes them with no consumer change, attributed to the event's **host venue**
@@ -184,8 +171,8 @@ includes them with no consumer change, attributed to the event's **host venue**
 - **Promote to a handle:** the fetch reveals the post's `ownerUsername` (logged +
   in the event `Source`). If an account keeps posting events, add it to
   `handles.txt` and drop the one-off from `posts.txt`.
-- **Defensive:** a requested post the run doesn't return keeps its last good scan;
-  a posts-fetch error falls back to cached post events (never wipes handle events).
+- **Defensive:** a post whose page fails or is throttled keeps its last good scan
+  (never wipes handle events).
 - **Forcing a scan:** adding a handle **or** a post changes the persisted set, so a
   restart triggers an immediate refresh (not just on the 12h tick).
 - **Self-pruning:** a post's events age out of `/api/upcoming` naturally once past;
@@ -205,10 +192,8 @@ includes them with no consumer change, attributed to the event's **host venue**
 - `CLAUDE_MODEL` — model for the extraction CLI (both the text and vision passes).
   **Set to `sonnet` by the systemd unit**; unset it falls back to the subscription
   default (Opus), which costs ~3x for measurably identical extraction.
-- `POSTS_PER_HANDLE` (default `12`) — posts fetched per handle, either fetcher
-  (Apify's `resultsLimit` when `IG_FETCHER=apify`; the free fetcher's cost lever
-  is `IG_FETCH_DELAY_SECONDS` instead, since the fetch itself is free).
-- `IG_FETCHER` (default `free`) — `free` (cookie-free, fetch.go) | `apify` (paid fallback).
+- `POSTS_PER_HANDLE` (default `12`) — posts kept per handle. A profile
+  page carries about 12, so this can only lower it.
 - `IG_FETCH_DELAY_SECONDS` (default `60`) — pause between handles. Deliberately 3×
   the observed throttle floor: the sweep runs 1-2×/day, so slow is free. Don't tune down.
 - `IG_FETCH_POST_DELAY_SECONDS` (default `15`) — pause before each post-page fetch
@@ -221,7 +206,7 @@ includes them with no consumer change, attributed to the event's **host venue**
   `off`; `OCR_MAX_POSTS` (default `5`, recent-first — the real per-handle cost cap),
   `OCR_MAX_SLIDES` (default `12`), `OCR_MAX_AGE_DAYS` (default `60` — a lead-time
   ceiling for advance-announced events, not a roundup horizon).
-- Secrets (scraping-API key, kuma push URLs) → a gitignored `.env`, loaded by the
+- Secrets (the kuma push URLs) → a gitignored `.env`, loaded by the
   systemd unit via `EnvironmentFile=-.env`. Non-secret service config (including
   `CLAUDE_MODEL`) goes in the unit's own `Environment=` lines. ⚠ The
   `EnvironmentFile` is read AFTER them, so a key in `.env` wins.
@@ -231,7 +216,7 @@ includes them with no consumer change, attributed to the event's **host venue**
 **Scope: posts + profile (bio, link, captions) AND post-image OCR (vision.go).**
 Flyer-first curators (Astoria Live) put events in the carousel graphics, so the OCR
 pass is essential for them — proven pulling a full weekend roundup off a "TOP PICKS"
-flyer. **Stories remain out of scope** (ephemeral, not in the cheap post-scrapers).
+flyer. **Stories remain out of scope** (ephemeral, and not on the public pages).
 
 **Access: cookie-free, $0 — via page-embedded JSON since 2026-09-09.** The
 original path (2026-07-24) hit the logged-out feed endpoint
@@ -247,13 +232,12 @@ jar, proxy, or headless browser; Go's stdlib client is fine. Sequential with
 60s pacing between handles and 15s before each post page; bursts get throttled.
 Bios come free with the profile page (Business accounts included — the old
 serializer bug was endpoint-specific) and persist in `cache.json`.
-`IG_FETCHER=apify` switches back to the paid path (Peter does NOT want that
-flipped on for cost); the last all-Apify commit is on branch `apify-fetcher` in the private pre-release archive, not in this repo. **`posts.txt` one-offs still use Apify**
-(~$0.09/mo) because the feed endpoint is profile-keyed — see docs/superpowers/plans/
-2026-07-24-cookie-free-instagram-fetch.md Task 7 for the remaining path to $0.
+The project began on Apify's paid Instagram scraper (about $25/mo at 15 handles).
+That code is gone; `posts.txt` one-offs were its last user and moved to the
+post-page fetch on 2026-12-30.
 
 - **Phase 0 — posts + profile + extraction. DONE (build/eval).** Access = cookie-free
-  `fetch.go` (default) with `apify.go` as a fallback, extraction = local `claude` CLI
+  `fetch.go`, extraction = local `claude` CLI
   (llm.go): fetch profile (bio/links) + recent posts → LLM caption→Event → drop
   dateless/past → attach `source` + `confidence`. Proven on @astoriachess; widen the
   eval before Phase 1.

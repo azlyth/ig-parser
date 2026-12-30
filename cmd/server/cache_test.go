@@ -33,7 +33,7 @@ func TestExtractCacheHit(t *testing.T) {
 }
 
 // TestSeedBiosFromRawMigratesPreBiosKeyCache is Finding 2: a cache.json written by
-// the old Apify-only path has no top-level "bios" key, but each rawByHandle entry
+// an older version has no top-level "bios" key, but each rawByHandle entry
 // may still carry a real biography scraped at the time. Without seeding, bioStore
 // starts empty and the very next free-fetcher sweep would negative-cache an empty
 // bio for any handle whose bio endpoint permanently fails (Business accounts),

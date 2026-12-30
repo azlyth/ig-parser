@@ -1,7 +1,7 @@
 package main
 
 // Manual eval: runs the real LLM extraction over a saved profile so we can judge
-// quality without re-hitting Apify. Opt-in (needs the `claude` CLI + a file):
+// quality without re-fetching. Opt-in (needs the `claude` CLI + a file):
 //   IG_EVAL_FILE=/tmp/ig.json go test ./cmd/server -run TestEvalReal -v
 import (
 	"encoding/json"
@@ -12,7 +12,7 @@ import (
 func TestEvalReal(t *testing.T) {
 	path := os.Getenv("IG_EVAL_FILE")
 	if path == "" {
-		t.Skip("set IG_EVAL_FILE to a saved Apify profile dump to run")
+		t.Skip("set IG_EVAL_FILE to a saved profile dump to run")
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {

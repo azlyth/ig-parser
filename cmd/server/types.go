@@ -42,9 +42,9 @@ type Cache struct {
 }
 
 // Profile is one Instagram account's public data: bio + link-in-bio + recent posts.
-// Populated either by the cookie-free fetcher (fetch.go) or by Apify (apify.go);
-// the JSON tags match Apify's field names because that is also the on-disk cache
-// format in cache.json, and renaming them would invalidate every cached entry.
+// Populated by the fetcher (fetch.go). The JSON tag names are historical; they are
+// kept because they are also the on-disk cache format in cache.json, and renaming
+// them would invalidate every cached entry.
 type Profile struct {
 	Username    string `json:"username"`
 	FullName    string `json:"fullName"`

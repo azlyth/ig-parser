@@ -15,37 +15,16 @@ import (
 // gets: a profile page embeds the account's latest ~12 posts and bio, and a post
 // page embeds that post's full media node (timestamp, location, carousel
 // slides). See page.go for the request shape that makes Instagram include the
-// data, and docs/superpowers/specs/2026-07-24-cookie-free-instagram-fetch-design.md
-// for the history of this path.
+// data, and CLAUDE.md for the history of this path.
 //
 // Cost model: one profile page per handle per sweep, plus one post page per post
 // we haven't seen before. Posts already in the last good scan reuse their
 // timestamp/location/slides from the cache, so a steady-state sweep is ~20
 // profile pages and a handful of post pages.
 
-// fetcherMode reports which access implementation to use: "free" (fetch.go) or
-// "apify" (apify.go). Unknown values fall back to "apify" — the paid path is the
-// conservative default, so a typo degrades to "still works, costs money" rather
-// than "silently stops fetching".
-func fetcherMode() string {
-	switch env("IG_FETCHER", "free") {
-	case "free":
-		return "free"
-	case "apify":
-		return "apify"
-	default:
-		log.Printf("IG_FETCHER=%q is not recognised — falling back to apify", env("IG_FETCHER", ""))
-		return "apify"
-	}
-}
-
-// fetchProfiles is the single seam every caller uses. Keeping this signature stable
-// is what lets llm.go, vision.go, cache.go and the handlers stay untouched.
-func fetchProfiles(token string, handles []string, postsPerHandle int) (map[string]*Profile, error) {
-	if fetcherMode() == "free" {
-		return freeFetchProfiles(handles, postsPerHandle)
-	}
-	return apifyFetchProfiles(token, handles, postsPerHandle)
+// fetchProfiles is the access entry point refresh() calls.
+func fetchProfiles(handles []string, postsPerHandle int) (map[string]*Profile, error) {
+	return freeFetchProfiles(handles, postsPerHandle)
 }
 
 // igBaseURL is a variable rather than a constant purely so tests can point the
@@ -382,7 +361,7 @@ func (iv igImageVersions) best() string {
 }
 
 // mediaTypeName maps Instagram's numeric media_type onto the strings the rest of
-// the pipeline already expects (they originated as Apify's vocabulary).
+// the pipeline already expects (the names are historical).
 func mediaTypeName(t int) string {
 	switch t {
 	case 8:
@@ -428,8 +407,7 @@ func (it igItem) toPost(fallbackOwner string) Post {
 		p.LocationName = it.Location.Name
 	}
 	// Images is the carousel slides ONLY. A single-image post leaves it empty and
-	// relies on slideURLs() falling back to DisplayURL — matching what apify.go
-	// produced, so vision.go's behavior is unchanged.
+	// relies on slideURLs() falling back to DisplayURL.
 	for _, c := range it.CarouselMedia {
 		if u := c.ImageVersions2.best(); u != "" {
 			p.Images = append(p.Images, u)

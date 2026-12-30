@@ -1,10 +1,10 @@
 // ig-parser — a generic service that turns a list of Instagram handles into an
 // events API, in the same JSON shape as meetup-api. Point it at the Astoria
 // accounts that only post events on Instagram; it fetches their profile + posts
-// (cookie-free by default, fetch.go; Apify as a fallback, apify.go), LLM-extracts
+// (cookie-free, fetch.go), LLM-extracts
 // events, and serves them for astoria-directory to consume.
 //
-// Status: ACCESS (fetch.go default, apify.go fallback) + EXTRACTION (llm.go, local
+// Status: ACCESS (fetch.go) + EXTRACTION (llm.go, local
 // `claude` CLI) both wired. /api/raw shows the raw fetched posts; /api/events serves
 // the LLM-extracted events.
 package main
@@ -28,40 +28,32 @@ var (
 	cacheMu sync.RWMutex
 
 	refreshing atomic.Bool // ensures scheduled + manual refreshes never overlap
-	curToken   string      // captured in main for the /refresh handler
 	curHandles []string
 )
 
 // tryRefresh runs a refresh unless one is already in flight (returns false if busy).
-func tryRefresh(token string, handles []string) bool {
+func tryRefresh(handles []string) bool {
 	if !refreshing.CompareAndSwap(false, true) {
 		return false
 	}
 	defer refreshing.Store(false)
-	refresh(token, handles)
+	refresh(handles)
 	return true
 }
 
 func main() {
 	port := env("PORT", "3001")
-	token := os.Getenv("APIFY_TOKEN")
 	handles := loadHandles()
 	interval := time.Duration(atoiDefault(env("REFRESH_INTERVAL_HOURS", "6"), 6)) * time.Hour
 	log.Printf("ig-parser starting on 127.0.0.1:%s — %d handles, refresh every %s", port, len(handles), interval)
-	if token == "" && (fetcherMode() == "apify" || len(loadPosts()) > 0) {
-		log.Print("WARNING: APIFY_TOKEN not set — Apify fetch will fail (the whole handle fetch if IG_FETCHER=apify, posts.txt one-offs regardless)")
-	}
-	log.Printf("fetcher: %s", fetcherMode())
 
 	// Serve the last scan from disk immediately, then refresh in the background
-	// (a free-fetcher sweep is slow — ~15-19 min, paced to avoid throttling — and
-	// even on the Apify fallback each run costs money). Skip the immediate refresh
+	// (a sweep is slow, paced to avoid throttling). Skip the immediate refresh
 	// when the cache is still fresh and the handle set is unchanged — a
-	// restart/redeploy shouldn't re-scrape (time either way, $ on the Apify
-	// fallback) or re-extract (LLM credit) for nothing. A changed handle set (e.g.
+	// restart/redeploy shouldn't re-scrape or re-extract (LLM credit) for nothing. A changed handle set (e.g.
 	// a new account added) forces a refresh so it gets scanned now.
 	loadCache()
-	curToken, curHandles = token, handles
+	curHandles = handles
 	go func() {
 		// Skip the immediate refresh only if the cache is fresh AND neither the
 		// handle set nor the posts.txt set changed — adding a handle or a single
@@ -70,10 +62,10 @@ func main() {
 			log.Printf("cache fresh (last refresh %s ago) and handles+posts unchanged — skipping immediate refresh",
 				time.Since(lastRefresh()).Round(time.Minute))
 		} else {
-			tryRefresh(token, handles)
+			tryRefresh(handles)
 		}
 		for range time.Tick(interval) {
-			tryRefresh(token, handles)
+			tryRefresh(handles)
 		}
 	}()
 
@@ -90,12 +82,11 @@ func main() {
 	log.Fatal(http.ListenAndServe("127.0.0.1:"+port, mux))
 }
 
-// refresh fetches every handle's profile+posts — one request per handle on the
-// default free fetcher, one batched Apify run for all handles on the fallback —
+// refresh fetches every handle's profile+posts, one paced request per handle,
 // then extracts events. Defensive: a failed run keeps the whole existing cache; a
 // handle missing from a run (private/renamed/blocked) keeps its own previous entry.
-func refresh(token string, handles []string) {
-	profiles, err := fetchProfiles(token, handles, atoiDefault(env("POSTS_PER_HANDLE", "12"), 12))
+func refresh(handles []string) {
+	profiles, err := fetchProfiles(handles, atoiDefault(env("POSTS_PER_HANDLE", "12"), 12))
 	if err != nil {
 		log.Printf("refresh: fetch failed: %v (keeping cache)", err)
 		return
@@ -131,7 +122,7 @@ func refresh(token string, handles []string) {
 		rawNext[h] = p
 		evNext[h] = extractEvents(p) // cache hit → no LLM call
 	}
-	refreshPosts(token, rawNext, evNext) // one-off events from posts.txt
+	refreshPosts(rawNext, evNext) // one-off events from posts.txt
 	cacheMu.Lock()
 	cache.RawByHandle, cache.ByHandle, cache.LastUpdated = rawNext, evNext, time.Now()
 	cacheMu.Unlock()
@@ -147,8 +138,8 @@ func refresh(token string, handles []string) {
 // under "post:<shortcode>" keys. A post whose owner we already scan as a handle
 // (same shortcode present in a handle's scan) is skipped to avoid double-listing.
 // Per-post defensive fallback mirrors the handle loop: a requested post the run
-// didn't return (transient miss on the posts.txt Apify run) keeps its last good scan.
-func refreshPosts(token string, rawNext map[string]*Profile, evNext map[string][]Event) {
+// could not be read this run keeps its last good scan.
+func refreshPosts(rawNext map[string]*Profile, evNext map[string][]Event) {
 	urls := loadPosts()
 	if len(urls) == 0 {
 		return
@@ -159,10 +150,13 @@ func refreshPosts(token string, rawNext map[string]*Profile, evNext map[string][
 			covered[post.ShortCode] = true
 		}
 	}
-	posts, err := fetchPosts(token, urls)
-	if err != nil {
-		log.Printf("refresh: posts fetch failed: %v (falling back to cached post events)", err)
+	var want []string // shortcodes worth a page fetch: valid and not already covered
+	for _, url := range urls {
+		if sc := postShortcode(url); sc != "" && !covered[sc] {
+			want = append(want, sc)
+		}
 	}
+	posts := fetchPosts(want)
 	bySC := map[string]Post{}
 	for _, p := range posts {
 		bySC[p.ShortCode] = p
@@ -260,7 +254,7 @@ func handleRefresh(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"status": "already refreshing"})
 		return
 	}
-	go tryRefresh(curToken, curHandles)
+	go tryRefresh(curHandles)
 	writeJSON(w, map[string]any{"status": "refresh started"})
 }
 

@@ -1,7 +1,8 @@
 package main
 
 import (
-	"fmt"
+	"errors"
+	"log"
 	"os"
 	"regexp"
 	"strings"
@@ -9,9 +10,8 @@ import (
 
 // Single-post support: turn individual Instagram POST urls (posts.txt) into one-off
 // events, for events posted by accounts we don't track as full handles. Reuses the
-// whole handle pipeline — a post is fetched via the same Apify actor (resultsType
-// "posts", so carousel images come through for the vision pass) and run through the
-// same extractEvents. Post-derived events live in the served cache under a
+// whole handle pipeline — a post is read from its own page (fetchPosts below) and
+// run through the same extractEvents. Post-derived events live in the served cache under a
 // "post:<shortcode>" key alongside the handle buckets, so /api/upcoming picks them
 // up with no consumer change.
 
@@ -47,33 +47,33 @@ func loadPosts() []string {
 	return out
 }
 
-// fetchPosts fetches specific posts by URL in one Apify run, then keeps only the
-// posts whose shortcode was actually requested (the actor can over-return a
-// profile's recent posts when handed a post URL).
-func fetchPosts(token string, urls []string) ([]Post, error) {
-	if token == "" {
-		return nil, fmt.Errorf("APIFY_TOKEN not set")
+// fetchPosts loads each post's own page (the same logged-out page load the handle
+// sweep uses for post details) and returns the posts it could read. The page
+// carries the caption, timestamp, location, slides and the owner's username, so a
+// post URL needs nothing else. Paced like every other post-page fetch. A post that
+// fails is simply absent; refreshPosts keeps its last good scan.
+func fetchPosts(codes []string) []Post {
+	if len(codes) == 0 {
+		return nil
 	}
-	if len(urls) == 0 {
-		return nil, nil
-	}
-	want := map[string]bool{}
-	for _, u := range urls {
-		if sc := postShortcode(u); sc != "" {
-			want[sc] = true
-		}
-	}
-	var items []Post
-	if err := apifyRun(token, map[string]any{
-		"directUrls": urls, "resultsType": "posts", "resultsLimit": 1,
-	}, &items); err != nil {
-		return nil, err
-	}
+	sess := newGuestSession()
 	var out []Post
-	for i := range items {
-		if items[i].ShortCode != "" && want[items[i].ShortCode] {
-			out = append(out, items[i])
+	for _, code := range codes {
+		pace(postDelay())
+		body, err := sess.getPage(postPageURL(code))
+		if err != nil {
+			log.Printf("fetch: post %s page failed (%v)", code, err)
+			if errors.Is(err, errThrottled) {
+				break // don't turn one throttle into several
+			}
+			continue
 		}
+		it, err := parsePostPage(body)
+		if err != nil {
+			log.Printf("fetch: post %s page unparseable (%v)", code, err)
+			continue
+		}
+		out = append(out, it.toPost(""))
 	}
-	return out, nil
+	return out
 }

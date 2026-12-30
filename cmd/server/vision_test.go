@@ -1,7 +1,7 @@
 package main
 
 // Manual OCR eval: runs the real vision pass over a saved "posts" dump (flat []Post)
-// so we can confirm flyer extraction without re-hitting Apify. Opt-in (needs `claude`
+// so we can confirm flyer extraction without re-fetching. Opt-in (needs `claude`
 // + image download + a file):
 //   IG_VISION_FILE=/tmp/astorialive_posts.json OCR_MAX_POSTS=1 go test ./cmd/server -run TestVisionReal -v -timeout 400s
 import (
@@ -13,7 +13,7 @@ import (
 func TestVisionReal(t *testing.T) {
 	path := os.Getenv("IG_VISION_FILE")
 	if path == "" {
-		t.Skip("set IG_VISION_FILE to a saved Apify posts dump ([]Post) to run")
+		t.Skip("set IG_VISION_FILE to a saved posts dump ([]Post) to run")
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {

@@ -18,8 +18,8 @@ that calendar.
   collection, and Instagram can change or close this path at any time. It has
   already done so once (see `CLAUDE.md`). Run it at small scale, for accounts
   that want their events found, and expect to fix it now and then.
-- **No Instagram account is involved.** No login, no cookies, no proxy. It needs
-  a residential IP. Datacenter IPs are blocked on the first request.
+- **No Instagram account or paid scraper is involved.** No login, no cookies, no
+  proxy, no API key. It needs a residential IP. Datacenter IPs are blocked on the first request.
 - **Events are extracted by a model.** Dates and venues can be wrong. The
   consumer should treat them as lower-trust than a real feed. Each event carries
   a `confidence` field and a link to the post it came from.
@@ -38,7 +38,6 @@ that calendar.
 | [Claude Code CLI](https://claude.com/claude-code), signed in | Event extraction and flyer reading. Found on `PATH` or at `~/.local/bin/claude` |
 | A residential internet connection | Instagram blocks datacenter IPs |
 | systemd (optional) | Run it as a service |
-| Apify token (optional) | Only for one-off post URLs in `posts.txt`, or the paid fallback fetcher |
 | Uptime Kuma (optional) | Push heartbeats |
 
 ## Quick start
@@ -48,7 +47,8 @@ git clone https://github.com/azlyth/ig-parser && cd ig-parser
 
 # 1. Replace the handle list with your own accounts. The shipped list is Astoria's.
 $EDITOR handles.txt
-# 2. Empty posts.txt, or set APIFY_TOKEN. One-off posts are fetched through Apify.
+# 2. posts.txt takes single post links, for accounts you do not follow in full.
+#    Empty it, or put your own in.
 $EDITOR posts.txt
 
 make run          # serves on 127.0.0.1:3001 and starts the first scan
@@ -127,7 +127,6 @@ Set through environment variables. The common ones:
 | `POSTS_FILE` | `posts.txt` | Single post URLs to scan |
 | `REFRESH_INTERVAL_HOURS` | `6` | Time between scans. The unit sets 12 |
 | `CLAUDE_MODEL` | CLI default | Model for extraction. The unit sets `sonnet` |
-| `IG_FETCHER` | `free` | `free`, or `apify` for the paid fallback |
 | `OCR_IMAGES` | `all` | `all`, `sidecar` (carousels only) or `off` |
 | `CACHE_FILE` | `cache.json` | Saved scan and extraction cache |
 
@@ -165,8 +164,9 @@ The tests run offline against saved pages in `cmd/server/testdata/`.
 
 - [`CLAUDE.md`](CLAUDE.md): architecture, every setting, and the history of what
   Instagram closed and when. Written for working on the code with Claude Code.
-- [`docs/access-options.md`](docs/access-options.md): the ways to read Instagram
-  that were considered, with costs.
+- [`docs/access-options.md`](docs/access-options.md): the original research on
+  ways to read Instagram, kept as a record. It recommends a paid API the project
+  no longer uses.
 - [`docs/llm-parsing.md`](docs/llm-parsing.md): how extraction works and why it
   uses the `claude` CLI.
 - [`docs/FOLLOWUPS.md`](docs/FOLLOWUPS.md): known gaps.

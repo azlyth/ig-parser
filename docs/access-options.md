@@ -1,5 +1,11 @@
 # Access options — how to read Instagram
 
+> **This is the original research note (2026-07-19), kept as a record.** It
+> recommended a paid scraping API, and the project ran on Apify for its first
+> week. It has not used one since: ig-parser now reads Instagram's public pages
+> directly, and the Apify code was removed on 2026-12-30. What it does today is
+> in `README.md` and `CLAUDE.md`. Prices below are from mid-2026.
+
 **The go/no-go decision.** Instagram has no clean public read API for *other
 people's* accounts, and fights scraping. This doc compares the ways to get a
 handle's recent posts (and later, stories), and is where we record findings +
@@ -68,13 +74,11 @@ real pricing as we research (task 2). Fill the tables in as we go.
 
 ## Recommendation (task-2 conclusion)
 
-> **Superseded in part (2026-07-24).** Real spend came in at **~$25/mo**, not the
-> ~$6 estimated below — this doc assumed 7 handles at 1×/day; we run 15 at 2×/day.
-> A **cookie-free logged-out endpoint** was since found and validated 15/15 from
-> the Pi, making self-hosting materially more viable than the warning below
-> implies (the Pi's residential IP is the asset self-hosters pay proxies for).
-> See [`superpowers/specs/2026-07-24-cookie-free-instagram-fetch-design.md`](superpowers/specs/2026-07-24-cookie-free-instagram-fetch-design.md).
-> **Apify remains the live fetcher by decision**; the replacement is filed, not built.
+> **Superseded.** Real spend on Apify came in at about $25/mo, not the ~$6
+> estimated here (15 handles at 2×/day, not 7 at 1×). A logged-out path that needs
+> no account was then found, which is what the project uses. A home internet
+> connection is the asset that makes it work: it is what self-hosters pay proxy
+> services for.
 
 **Go, posts-only, on a paid API — don't self-host.** Use **Apify's official IG
 Scraper** ($1.50/1k, managed, no burner accounts or proxies) polled **1–2×/day** —

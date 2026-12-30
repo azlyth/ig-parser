@@ -9,24 +9,27 @@ import (
 	"time"
 )
 
-func TestFetcherModeDefaultsToFree(t *testing.T) {
-	t.Setenv("IG_FETCHER", "")
-	if got := fetcherMode(); got != "free" {
-		t.Fatalf("fetcherMode() = %q, want %q", got, "free")
+// A posts.txt one-off is read from its own page: caption, timestamp, slides and
+// the owner all come from there, with no profile fetch and no outside service.
+func TestFetchPostsReadsPostPages(t *testing.T) {
+	carousel := readFixture(t, "post_carousel_Dc4K16zEUA8.html")
+	serveFeed(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/p/Dc4K16zEUA8/" {
+			w.Write(carousel)
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	})
+	posts := fetchPosts([]string{"gone404", "Dc4K16zEUA8"})
+	if len(posts) != 1 {
+		t.Fatalf("len(posts) = %d, want 1 (the missing post is skipped, not fatal)", len(posts))
 	}
-}
-
-func TestFetcherModeReadsEnv(t *testing.T) {
-	t.Setenv("IG_FETCHER", "free")
-	if got := fetcherMode(); got != "free" {
-		t.Fatalf("fetcherMode() = %q, want %q", got, "free")
+	p := posts[0]
+	if p.ShortCode != "Dc4K16zEUA8" || p.OwnerUsername != "thebonniebar" {
+		t.Errorf("post = %s by %q", p.ShortCode, p.OwnerUsername)
 	}
-}
-
-func TestFetcherModeRejectsUnknown(t *testing.T) {
-	t.Setenv("IG_FETCHER", "banana")
-	if got := fetcherMode(); got != "apify" {
-		t.Fatalf("fetcherMode() = %q for unknown value, want fallback %q", got, "apify")
+	if p.Timestamp == "" || p.Caption == "" || len(p.Images) != 2 {
+		t.Errorf("timestamp=%q caption-empty=%v slides=%d", p.Timestamp, p.Caption == "", len(p.Images))
 	}
 }
 

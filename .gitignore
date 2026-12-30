@@ -1,7 +1,7 @@
 # compiled binary
 /ig-parser
 
-# local secrets (scraping-API / LLM keys)
+# local secrets (uptime push URLs)
 .env
 
 *.log

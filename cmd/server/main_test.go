@@ -10,7 +10,7 @@ import (
 )
 
 // TestRefreshFallsBackWhenHandleMissingFromFetchResult is Finding 1: the free
-// fetcher (unlike the old all-or-nothing Apify path) can come back having simply
+// fetcher can come back having simply
 // omitted a handle entirely — throttled, unparseable, or cut off by the sweep
 // deadline — rather than returning a shell profile. When that handle already has a
 // prior good scan in cache.RawByHandle, refresh()'s fallback branch must serve that
@@ -38,7 +38,6 @@ func TestRefreshFallsBackWhenHandleMissingFromFetchResult(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 		w.Write([]byte("<html>Sorry, this page isn't available.</html>"))
 	})
-	t.Setenv("IG_FETCHER", "free")
 	t.Setenv("OCR_IMAGES", "off") // no vision pass — keep this test to the fallback logic
 	t.Setenv("CACHE_FILE", filepath.Join(t.TempDir(), "cache.json"))
 
@@ -75,7 +74,7 @@ func TestRefreshFallsBackWhenHandleMissingFromFetchResult(t *testing.T) {
 	extractStore[hashStr(buildExtractPrompt(goodProfile))] = []llmEvent{}
 
 	// This must not panic. Reaching the assertions below is itself proof of the fix.
-	refresh("", []string{"good", "missing"})
+	refresh([]string{"good", "missing"})
 
 	cacheMu.RLock()
 	got := cache.RawByHandle["missing"]
